@@ -83,10 +83,7 @@ const dataUrlToBlob = (dataUrl) => {
     const bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
     return new Blob([bytes], { type: mime });
 };
-const apiError = (error) =>
-    error?.response?.data?.message || error?.response?.data?.error ||
-    (typeof error?.response?.data === "string" ? error.response.data : null) ||
-    error?.message || "Could not create your account. Please try again.";
+const apiError = () => "Something went wrong. Please try again.";
 
 function RequireAuth() {
     const token = useSelector((state) => state.auth.token);
@@ -181,14 +178,14 @@ export default function UiDemo() {
             });
             showNotice(`${id} accepted successfully`);
             navigate(`/delivery/${id}`);
-            dispatch(getacceptrides()).unwrap().catch((error) => {
+            dispatch(getacceptrides()).unwrap().catch(() => {
                 showNotice(
-                    `Ride accepted, but active deliveries could not be refreshed: ${typeof error === "string" ? error : error.message || "Please refresh the page."}`,
+                    "Ride accepted, but active deliveries could not be refreshed. Please try again.",
                     true,
                 );
             });
-        } catch (error) {
-            showNotice(typeof error === "string" ? error : error.message || "Unable to accept this delivery. Please try again.", true);
+        } catch {
+            showNotice("Unable to accept this delivery. Please try again.", true);
         }
     };
     const rejectOrder = (id) => {
@@ -202,8 +199,8 @@ export default function UiDemo() {
             await dispatch(acceptpickup(id)).unwrap();
             updateOrder(id, { status: "Picked up", pickedAt: nowTime() });
             showNotice("Pickup confirmed. OTP sent to customer email. Head to the customer.");
-        } catch (error) {
-            showNotice(typeof error === "string" ? error : error?.message || "Unable to confirm the pickup. Please try again.", true);
+        } catch {
+            showNotice("Unable to confirm this pickup. Please try again.", true);
         }
     };
     // Delivery is completed only when the server accepts the OTP the customer gave.
@@ -214,8 +211,8 @@ export default function UiDemo() {
             updateOrder(id, { status: "Delivered", deliveredAt: nowTime() });
             showNotice("OTP verified. Delivery completed, great job!");
             return { ok: true };
-        } catch (error) {
-            return { ok: false, message: typeof error === "string" ? error : error?.message || "Unable to verify the OTP. Please try again." };
+        } catch {
+            return { ok: false, message: "Unable to complete this delivery. Please check the code and try again." };
         }
     };
     // OTP passed on /register -> start the 5 onboarding steps (no account yet)

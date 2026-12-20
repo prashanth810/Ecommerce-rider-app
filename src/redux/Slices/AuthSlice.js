@@ -16,12 +16,7 @@ const readStoredUser = () => {
 
 const storedUser = readStoredUser();
 
-const getErrorMessage = (error) =>
-    error.response?.data?.message ||
-    error.response?.data?.error ||
-    (typeof error.response?.data === "string" ? error.response.data : null) ||
-    error.message ||
-    "Login failed. Please try again.";
+const getErrorMessage = () => "Something went wrong. Please try again.";
 
 // Extracts the underVerification flag + email from a 403 backend response so the
 // login screen can show a rider-specific "under verification" notice instead of
@@ -48,7 +43,7 @@ export const handleriderlogin = createAsyncThunk(
                 body?.accessToken;
 
             if (typeof token !== "string" || !token.trim()) {
-                return rejectWithValue("The login response did not include an authentication token.");
+                return rejectWithValue("Unable to sign in. Please try again.");
             }
 
             const user =
@@ -108,7 +103,6 @@ const AuthSlice = createSlice({
                 const payload = action.payload;
                 state.riderlogin.loginerror =
                     (typeof payload === "string" ? payload : payload?.message) ||
-                    action.error.message ||
                     "Login failed. Please try again.";
             })
             .addCase(riderLogout.fulfilled, (state) => {

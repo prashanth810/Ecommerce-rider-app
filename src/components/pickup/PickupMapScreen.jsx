@@ -64,12 +64,8 @@ export default function PickupMapScreen({
                 "isOnline": nextOnline
             })).unwrap();
             setOnline(nextOnline);
-        } catch (error) {
-            setOnlineToggleError(
-                typeof error === "string"
-                    ? error
-                    : error?.message || "Unable to update your availability. Please try again."
-            );
+        } catch {
+            setOnlineToggleError("Unable to update your availability. Please try again.");
         } finally {
             setOnlineUpdating(false);
         }

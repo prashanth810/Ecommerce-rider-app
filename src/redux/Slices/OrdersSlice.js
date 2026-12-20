@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { handleaccept, handleaccreptedride, handledelievred, handlegetlatestorders, handlemakeonline, handlepickup } from "../../services/Serviceapis/DeliveryApi";
+import { getUserFacingErrorMessage } from "../../utils/getUserFacingErrorMessage";
 
 // Get the latest available orders.
 export const getallorders = createAsyncThunk("get/orders", async (_, ThunkAPi) => {
@@ -11,7 +12,7 @@ export const getallorders = createAsyncThunk("get/orders", async (_, ThunkAPi) =
         return response.data.data;
     }
     catch (error) {
-        return ThunkAPi.rejectWithValue(error.response?.data?.message || error.message || "Unable to load available orders.");
+        return ThunkAPi.rejectWithValue(getUserFacingErrorMessage(error, "Unable to load available deliveries. Please try again."));
     }
 });
 
@@ -22,7 +23,7 @@ export const makeitonlineofline = createAsyncThunk("post/online", async (data, T
         return resposne.data.data;
     }
     catch (error) {
-        return ThunkApi.rejectWithValue(error.response?.data?.message || error.message);
+        return ThunkApi.rejectWithValue(getUserFacingErrorMessage(error, "Unable to update your availability. Please try again."));
     }
 });
 
@@ -33,7 +34,7 @@ export const acceptbooking = createAsyncThunk("post/accept", async (id, ThunkApi
         return response.data.data;
     }
     catch (error) {
-        return ThunkApi.rejectWithValue(error.response?.data?.message || error.message || "Unable to accept this order.");
+        return ThunkApi.rejectWithValue(getUserFacingErrorMessage(error, "Unable to accept this delivery. Please try again."));
     }
 });
 
@@ -47,7 +48,7 @@ export const getacceptrides = createAsyncThunk("get/myacceptrides", async (_, Th
         return response.data.data;
     }
     catch (error) {
-        return ThunkApi.rejectWithValue(error.response?.data?.message || error.message || "Unable to load your active deliveries.");
+        return ThunkApi.rejectWithValue(getUserFacingErrorMessage(error, "Unable to load your active deliveries. Please try again."));
     }
 })
 
@@ -58,7 +59,7 @@ export const acceptpickup = createAsyncThunk("put/pickup", async (id, ThunkApi) 
         return resposne.data.data;
     }
     catch (error) {
-        return ThunkApi.rejectWithValue(error.response?.data?.message || error.message || "Unable to confirm the pickup.");
+        return ThunkApi.rejectWithValue(getUserFacingErrorMessage(error, "Unable to confirm this pickup. Please try again."));
     }
 })
 
@@ -70,10 +71,7 @@ export const deliverysuccess = createAsyncThunk("post/delivery", async ({ id, ot
         return response.data.data;
     }
     catch (error) {
-        const data = error.response?.data;
-        const message = data?.message || error.message || "Unable to complete the delivery.";
-        const left = data?.attemptsLeft;
-        return ThunkApi.rejectWithValue(left !== undefined ? `${message} (${left} attempt${left === 1 ? "" : "s"} left)` : message);
+        return ThunkApi.rejectWithValue(getUserFacingErrorMessage(error, "Unable to complete this delivery. Please check the code and try again."));
     }
 })
 

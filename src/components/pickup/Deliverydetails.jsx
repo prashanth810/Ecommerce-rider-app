@@ -248,8 +248,8 @@ function OtpEntry({ customerName, demoOtp, orderId, onVerify }) {
             setResendStatus("");
             const res = await handleresendotp(orderId);
             setResendStatus(res.data?.message || "OTP resent to customer email!");
-        } catch (err) {
-            setResendStatus(err.response?.data?.message || "Failed to resend OTP");
+        } catch {
+            setResendStatus("Unable to resend the code. Please try again.");
         } finally {
             setResending(false);
         }
