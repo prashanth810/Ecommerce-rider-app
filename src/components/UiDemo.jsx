@@ -7,15 +7,12 @@ import { DashboardScreen, EarningsScreen, OrdersScreen, ProfileScreen } from "./
 import RiderShell from "./layout/RiderShell";
 import PickupMapScreen from "./pickup/PickupMapScreen";
 import DeliveryDetails from "./pickup/Deliverydetails";
-import { acceptbooking, acceptpickup, deliverysuccess, getacceptrides, getallorders } from "../redux/Slices/OrdersSlice";
+import { acceptbooking, acceptpickup, deliverysuccess, getacceptrides, getallorders, getrideravailability, makeitonlineofline } from "../redux/Slices/OrdersSlice";
 import useLiveOrders from "../hooks/useLiveOrders";
 import { riderLogout } from "../redux/Slices/AuthSlice";
 import { RiderRegisterApi } from "../redux/services/Apis";
 import { draft } from "../services/Onboardingdraft";
 import "./UiDemo.css";
-
-const ONLINE_KEY = "freshrider_online_v1";
-const loadOnline = () => { try { return localStorage.getItem(ONLINE_KEY) === "true"; } catch { return false; } };
 
 const API_ORDER_STATUSES = {
     ACCEPTED: "Accepted",
@@ -109,7 +106,8 @@ export default function UiDemo() {
     useEffect(() => { if (form.verified) draft.save(form); }, [form]);
     const setDocFile = useCallback((key, file) => setDocFiles(draft.setFile(key, file)), []);
     const resetSignup = useCallback(() => { draft.clear(); setForm({}); setDocFiles({}); }, []);
-    const [online, setOnline] = useState(loadOnline);
+    const [online, setOnline] = useState(false);
+    const [availabilityUpdating, setAvailabilityUpdating] = useState(false);
     useLiveOrders(token, online);
     const [orderUpdates, setOrderUpdates] = useState({});
     const [notice, setNotice] = useState("");
@@ -129,14 +127,6 @@ export default function UiDemo() {
     const activeOrders = acceptedOrders.filter((order) => ["Accepted", "Picked up"].includes(order.status));
     const activeOrder = activeOrders[0] || null;
 
-    useEffect(() => {
-        if (token) {
-            dispatch(getallorders());
-            dispatch(getacceptrides());
-        }
-    }, [dispatch, token]);
-    useEffect(() => { try { localStorage.setItem(ONLINE_KEY, String(online)); } catch { /* ignore */ } }, [online]);
-
     const nowTime = () => new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
     const updateOrder = (id, changes) => setOrderUpdates((current) => ({
         ...current,
@@ -145,6 +135,39 @@ export default function UiDemo() {
     const showNotice = (message, isError = false) => {
         setNotice(message);
         setNoticeError(isError);
+    };
+    useEffect(() => {
+        if (!token) return undefined;
+
+        let current = true;
+        dispatch(getrideravailability()).unwrap()
+            .then((serverOnline) => {
+                if (current) setOnline(serverOnline);
+            })
+            .catch((error) => {
+                if (current) {
+                    setNotice(error || "Unable to load your availability. Please try again.");
+                    setNoticeError(true);
+                }
+            });
+        dispatch(getallorders());
+        dispatch(getacceptrides());
+
+        return () => { current = false; };
+    }, [dispatch, token]);
+    const changeAvailability = async (nextOnline) => {
+        if (availabilityUpdating) return;
+        setAvailabilityUpdating(true);
+        try {
+            const serverOnline = await dispatch(makeitonlineofline({ isOnline: nextOnline })).unwrap();
+            setOnline(serverOnline);
+            if (serverOnline) dispatch(getallorders({ silent: true }));
+            showNotice(serverOnline ? "You are online and ready for orders." : "You are offline.");
+        } catch (error) {
+            showNotice(error || "Unable to update your availability. Please try again.", true);
+        } finally {
+            setAvailabilityUpdating(false);
+        }
     };
 
     // Rider accepts a request -> open the new Delivery details page.
@@ -282,9 +305,9 @@ export default function UiDemo() {
             <Route path="/account-ready" element={<AccountReady onDone={resetSignup} />} />
             <Route element={<RequireAuth />}>
                 <Route element={<RiderShell profile={profile} onLogout={logout} notice={notice} noticeError={noticeError} onDismiss={() => showNotice("")} />}>
-                    <Route path="/home" element={<PickupMapScreen orders={orders} onAccept={acceptOrder} onReject={rejectOrder} online={online} setOnline={setOnline} activeOrder={activeOrder} activeOrders={activeOrders} ordersLoading={orderloading} ordersError={ordererror} onRetry={() => dispatch(getallorders())} acceptLoading={acceptloading} acceptedRidesError={accepterror} />} />
-                    <Route path="/pickup" element={<PickupMapScreen orders={orders} onAccept={acceptOrder} onReject={rejectOrder} online={online} setOnline={setOnline} activeOrder={activeOrder} activeOrders={activeOrders} ordersLoading={orderloading} ordersError={ordererror} onRetry={() => dispatch(getallorders())} acceptLoading={acceptloading} acceptedRidesError={accepterror} />} />
-                    <Route path="/dashboard" element={<DashboardScreen profile={profile} online={online} setOnline={setOnline} orders={orders} onAccept={acceptOrder} activeOrder={activeOrder} />} />
+                    <Route path="/home" element={<PickupMapScreen orders={orders} onAccept={acceptOrder} onReject={rejectOrder} online={online} onAvailabilityChange={changeAvailability} availabilityUpdating={availabilityUpdating} activeOrder={activeOrder} activeOrders={activeOrders} ordersLoading={orderloading} ordersError={ordererror} onRetry={() => dispatch(getallorders())} acceptLoading={acceptloading} acceptedRidesError={accepterror} />} />
+                    <Route path="/pickup" element={<PickupMapScreen orders={orders} onAccept={acceptOrder} onReject={rejectOrder} online={online} onAvailabilityChange={changeAvailability} availabilityUpdating={availabilityUpdating} activeOrder={activeOrder} activeOrders={activeOrders} ordersLoading={orderloading} ordersError={ordererror} onRetry={() => dispatch(getallorders())} acceptLoading={acceptloading} acceptedRidesError={accepterror} />} />
+                    <Route path="/dashboard" element={<DashboardScreen profile={profile} online={online} onAvailabilityChange={changeAvailability} availabilityUpdating={availabilityUpdating} orders={orders} onAccept={acceptOrder} activeOrder={activeOrder} />} />
                     <Route path="/delivery/:id" element={<DeliveryDetails orders={orders} onConfirmPickup={confirmPickup} onConfirmDelivery={confirmDelivery} />} />
                     <Route path="/orders" element={<OrdersScreen orders={orders} />} />
                     <Route path="/earnings" element={<EarningsScreen />} />

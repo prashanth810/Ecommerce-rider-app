@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { handleaccept, handleaccreptedride, handledelievred, handlegetlatestorders, handlemakeonline, handlepickup } from "../../services/Serviceapis/DeliveryApi";
+import { handleaccept, handleaccreptedride, handlegetavailability, handledelievred, handlegetlatestorders, handlemakeonline, handlepickup } from "../../services/Serviceapis/DeliveryApi";
 import { getUserFacingErrorMessage } from "../../utils/getUserFacingErrorMessage";
 
 // Get the latest available orders.
@@ -16,11 +16,27 @@ export const getallorders = createAsyncThunk("get/orders", async (_, ThunkAPi) =
     }
 });
 
+export const getrideravailability = createAsyncThunk("get/availability", async (_, ThunkApi) => {
+    try {
+        const response = await handlegetavailability();
+        if (typeof response.data?.isOnline !== "boolean") {
+            throw new Error("The rider availability response has an unexpected format.");
+        }
+        return response.data.isOnline;
+    }
+    catch (error) {
+        return ThunkApi.rejectWithValue(getUserFacingErrorMessage(error, "Unable to load your availability. Please try again."));
+    }
+});
+
 // make it online / offline
 export const makeitonlineofline = createAsyncThunk("post/online", async (data, ThunkApi) => {
     try {
-        const resposne = await handlemakeonline(data);
-        return resposne.data.data;
+        const response = await handlemakeonline(data);
+        if (typeof response.data?.data?.isOnline !== "boolean") {
+            throw new Error("The rider availability response has an unexpected format.");
+        }
+        return response.data.data.isOnline;
     }
     catch (error) {
         return ThunkApi.rejectWithValue(getUserFacingErrorMessage(error, "Unable to update your availability. Please try again."));
@@ -120,6 +136,19 @@ const OrdersSlice = createSlice({
     },
     extraReducers: (builder) => {
         builder
+            .addCase(getrideravailability.pending, (state) => {
+                state.rideronline.onlineloading = true;
+                state.rideronline.onlineerror = null;
+            })
+            .addCase(getrideravailability.fulfilled, (state, action) => {
+                state.rideronline.onlineloading = false;
+                state.rideronline.online = action.payload;
+            })
+            .addCase(getrideravailability.rejected, (state, action) => {
+                state.rideronline.onlineloading = false;
+                state.rideronline.onlineerror = action.payload;
+            })
+
             // order data
             .addCase(getallorders.pending, (state, action) => {
                 if (!action.meta.arg?.silent) state.orderdata.orderloading = true;

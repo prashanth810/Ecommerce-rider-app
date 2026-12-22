@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useDispatch } from "react-redux";
 import { FiArrowRight, FiClock, FiMapPin, FiShield } from "react-icons/fi";
 import PickupMap from "./PickupMap";
 import { RIDER_LOCATION } from "./demoOrders";
@@ -11,7 +10,6 @@ import {
     useAddressOf,
     useRiderLocation,
 } from "../../hooks/Useriderlocation";
-import { makeitonlineofline } from "../../redux/Slices/OrdersSlice";
 
 
 export default function PickupMapScreen({
@@ -19,7 +17,8 @@ export default function PickupMapScreen({
     onAccept,
     onReject,
     online,
-    setOnline,
+    onAvailabilityChange,
+    availabilityUpdating,
     activeOrder = null,
     activeOrders = [],
     ordersLoading = false,
@@ -28,10 +27,6 @@ export default function PickupMapScreen({
     acceptLoading = false,
     acceptedRidesError = null,
 }) {
-    const dispatch = useDispatch();
-    const [onlineUpdating, setOnlineUpdating] = useState(false);
-    const [onlineToggleError, setOnlineToggleError] = useState("");
-
     // Completed orders live in "My deliveries"; the pickup list only keeps open / rejected requests.
     const requests = orders.filter((order) => order.status !== "Delivered");
     const { position, accuracy, status } = useRiderLocation();
@@ -49,26 +44,6 @@ export default function PickupMapScreen({
         return Number.isNaN(date.getTime())
             ? "Recently accepted"
             : `Accepted ${date.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`;
-    };
-
-    // Persist online/offline status through the API. Update the UI only after success.
-    const handleAvailabilityToggle = async () => {
-        if (onlineUpdating) return;
-
-        const nextOnline = !online;
-        setOnlineUpdating(true);
-        setOnlineToggleError("");
-
-        try {
-            await dispatch(makeitonlineofline({
-                "isOnline": nextOnline
-            })).unwrap();
-            setOnline(nextOnline);
-        } catch {
-            setOnlineToggleError("Unable to update your availability. Please try again.");
-        } finally {
-            setOnlineUpdating(false);
-        }
     };
 
     const accept = (id) => {
@@ -93,21 +68,21 @@ export default function PickupMapScreen({
                 <button
                     type="button"
                     className={`availability-button${online ? " is-online" : ""}`}
-                    onClick={handleAvailabilityToggle}
+                    onClick={() => onAvailabilityChange(!online)}
                     aria-pressed={online}
-                    disabled={onlineUpdating}
+                    disabled={availabilityUpdating}
                 >
                     <span className="availability-dot" />
                     <span>
                         <strong>
-                            {onlineUpdating
+                            {availabilityUpdating
                                 ? "Updating status..."
                                 : online
                                     ? "You’re online"
                                     : "You’re offline"}
                         </strong>
                         <small>
-                            {onlineUpdating
+                            {availabilityUpdating
                                 ? "Please wait"
                                 : online
                                     ? "Available for requests"
@@ -117,12 +92,6 @@ export default function PickupMapScreen({
                     <span className="switch-track"><span /></span>
                 </button>
             </section>
-
-            {onlineToggleError && (
-                <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
-                    {onlineToggleError}
-                </p>
-            )}
 
             {activeOrders.length > 0 && (
                 <section className="mb-4 space-y-3" aria-label="Accepted deliveries">
@@ -219,7 +188,7 @@ export default function PickupMapScreen({
                     onReject={reject}
                     online={online}
                     activeOrder={activeOrder}
-                    onGoOnline={handleAvailabilityToggle}
+                    onGoOnline={() => onAvailabilityChange(true)}
                     loading={ordersLoading}
                     error={ordersError}
                     onRetry={onRetry}

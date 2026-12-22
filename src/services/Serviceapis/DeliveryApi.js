@@ -13,6 +13,10 @@ export const handlegetlatestorders = async () => {
     }
 };
 
+export const handlegetavailability = async () => {
+    return deliveryApi.get(`${baseurl}/rider/availability`);
+};
+
 // make it online / offline
 export const handlemakeonline = async (data) => {
     try {

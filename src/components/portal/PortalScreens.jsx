@@ -18,13 +18,13 @@ import { HISTORY_ORDERS } from "../pickup/demoOrders";
 
 const money = (value) => `₹${value.toLocaleString("en-IN")}`;
 
-export function DashboardScreen({ profile, online, setOnline, orders, onAccept, activeOrder = null }) {
+export function DashboardScreen({ profile, online, onAvailabilityChange, availabilityUpdating, orders, onAccept, activeOrder = null }) {
     const active = orders.filter((order) => order.status === "New");
     return (
         <>
             <section className="welcome-row">
                 <div><span className="eyebrow">MONDAY, OCTOBER 19</span><h1>Good morning, {profile.name.split(" ")[0]}.</h1><p>Here’s what’s happening with your rides today.</p></div>
-                <button className={`availability-button${online ? " is-online" : ""}`} onClick={() => setOnline((value) => !value)} aria-pressed={online}><span className="availability-dot" /><span><strong>{online ? "You’re online" : "You’re offline"}</strong><small>{online ? "Tap to pause new requests" : "Tap to start receiving orders"}</small></span><span className="switch-track"><span /></span></button>
+                <button className={`availability-button${online ? " is-online" : ""}`} onClick={() => onAvailabilityChange(!online)} aria-pressed={online} disabled={availabilityUpdating}><span className="availability-dot" /><span><strong>{availabilityUpdating ? "Updating status..." : online ? "You’re online" : "You’re offline"}</strong><small>{availabilityUpdating ? "Please wait" : online ? "Tap to pause new requests" : "Tap to start receiving orders"}</small></span><span className="switch-track"><span /></span></button>
             </section>
             <section className="hero-card">
                 <div className="hero-card-copy"><span className="hero-kicker"><FiTrendingUp /> YOUR RIDER SUMMARY</span><h2>You’re making<br />great progress.</h2><p>Complete one more delivery to reach your daily goal.</p><div className="goal-track"><span /></div><div className="goal-caption"><span>3 of 4 deliveries</span><strong>75%</strong></div></div>
@@ -53,7 +53,7 @@ export function DashboardScreen({ profile, online, setOnline, orders, onAccept, 
             </div>
             <section className="surface-card orders-panel">
                 <div className="section-heading"><div><h2>Nearby orders</h2><p>{online ? `${active.length} new requests around you` : "Go online to start receiving delivery requests"}</p></div><Link className="inline-link" to="/pickup">Open pickup map <FiArrowRight /></Link></div>
-                {online ? <OrderList orders={orders.slice(0, 2)} onAccept={onAccept} activeOrder={activeOrder} /> : <div className="empty-orders"><span><FiMapPin /></span><div><strong>Ready when you are</strong><p>Switch your status to online to see nearby requests.</p></div><button type="button" className="small-primary" onClick={() => setOnline(true)}>Go online <FiArrowRight /></button></div>}
+                {online ? <OrderList orders={orders.slice(0, 2)} onAccept={onAccept} activeOrder={activeOrder} /> : <div className="empty-orders"><span><FiMapPin /></span><div><strong>Ready when you are</strong><p>Switch your status to online to see nearby requests.</p></div><button type="button" className="small-primary" onClick={() => onAvailabilityChange(true)} disabled={availabilityUpdating}>Go online <FiArrowRight /></button></div>}
             </section>
             <p className="sample-note"><FiShield /> Performance figures are preview values; available deliveries are loaded from your account.</p>
         </>
